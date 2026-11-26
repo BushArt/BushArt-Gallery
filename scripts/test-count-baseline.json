@@ -1,8 +1,8 @@
 {
   "vitest": {
-    "minTestFiles": 70,
-    "minTests": 524,
-    "minPassedTests": 524,
+    "minTestFiles": 71,
+    "minTests": 529,
+    "minPassedTests": 529,
     "maxSkipped": 8
   },
   "playwright": {

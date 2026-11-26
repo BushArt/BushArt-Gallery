@@ -10,6 +10,9 @@ Format: loosely follows [Keep a Changelog](https://keepachangelog.com/) conventi
 
 ### Added
 
+- **TODO-041** — Shared MSW integration layer for hook/component tests.
+  - `tests/msw/{handlers,server,setup}.ts` serve deterministic `/api/**` sequences in the Vitest `component` project; `useArtworks.test.tsx` converted as the reference; direct `tests/msw/msw.test.tsx` covers the fetch bridge and scoped `/api/**` unhandled-request policy; `.gitattributes` forces LF for `.ts`/`.tsx`. Full gate: Vitest 529/529 (71 files), Playwright 32/32 (7 specs).
+
 - **TODO-048** — Database index setup moved to an idempotent, non-fatal application boot task.
   - `src/lib/db/indexes.ts` + `src/instrumentation.ts`; `npm run db:setup` delegates to the same shared index spec. No npm script depends on Node-version-specific CLI flags (ADR-015). The previously failing deploy now builds cleanly and logs `Database indexes ensured {"database":"bushart"}` on every boot.
 

@@ -3,3 +3,7 @@
 # developer's per-repo core.autocrlf=true (common on Windows) which was the
 # root cause of CRLF drift across project-docs/*.md.
 *.md text eol=lf
+
+# Source and tests: force LF so Windows core.autocrlf doesn't reintroduce CRLF drift.
+*.ts text eol=lf
+*.tsx text eol=lf

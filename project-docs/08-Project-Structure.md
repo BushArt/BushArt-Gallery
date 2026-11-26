@@ -149,6 +149,7 @@ bushart/
 │
 ├── tests/
 │   ├── helpers/                             # Shared fixtures, request builders, test-db.ts + createMongodbMock
+│   ├── msw/                                 # Shared MSW server + handlers + jsdom lifecycle
 │   ├── e2e/                                 # Playwright specs (separate tsconfig; excluded from root)
 │   ├── lib/                                 # Unit tests mirroring src/lib/
 │   ├── db/                                  # Model unit tests + db-setup integration

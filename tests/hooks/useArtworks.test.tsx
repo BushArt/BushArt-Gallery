@@ -1,7 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { http, HttpResponse } from "msw";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useArtworks } from "@/hooks/useArtworks";
 import type { FilterState } from "@/hooks/useFilters";
+import { PAGE_TWO_CURSOR, pageForCursor } from "../msw/handlers";
+import { server } from "../msw/server";
 
 const baseFilters: FilterState = {
   tags: [],
@@ -12,55 +15,38 @@ const baseFilters: FilterState = {
   sort: "recent",
 };
 
-const page1Response = {
-  items: [{ id: "a1", slug: "art-1", title: "Art 1" }],
-  nextCursor: "cursor-page-2",
-  hasMore: true,
-};
+// Records the cursor of every request the shared handler serves, so tests can
+// assert which pages were (not) fetched without mocking fetch per file.
+const cursorCalls: string[] = [];
 
-const page2Response = {
-  items: [{ id: "a2", slug: "art-2", title: "Art 2" }],
-  nextCursor: null,
-  hasMore: false,
-};
+beforeEach(() => {
+  cursorCalls.length = 0;
+  server.use(
+    http.get("*/api/artworks", ({ request }) => {
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      cursorCalls.push(cursor ?? "");
+      return HttpResponse.json(pageForCursor(cursor));
+    }),
+  );
+});
 
 describe("useArtworks", () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => page1Response,
+  it("does not load more while the initial fetch is in flight", async () => {
+    let releaseFirst!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+
+    server.use(
+      http.get("*/api/artworks", async ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        if (cursor === null) {
+          await gate;
+        }
+        cursorCalls.push(cursor ?? "");
+        return HttpResponse.json(pageForCursor(cursor));
       }),
     );
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("does not load more with stale cursor while initial fetch is in flight", async () => {
-    let resolveFirst: (value: unknown) => void;
-    const firstFetch = new Promise((resolve) => {
-      resolveFirst = resolve;
-    });
-
-    vi.mocked(fetch).mockImplementation((input) => {
-      const url = String(input);
-      if (url.includes("cursor=cursor-page-2")) {
-        throw new Error("Stale cursor fetch should not happen during filter refetch");
-      }
-      if (!url.includes("cursor=")) {
-        return firstFetch.then(() => ({
-          ok: true,
-          json: async () => page1Response,
-        })) as Promise<Response>;
-      }
-      return Promise.resolve({
-        ok: true,
-        json: async () => page2Response,
-      }) as Promise<Response>;
-    });
 
     const { result, rerender } = renderHook(
       ({ filters }) => useArtworks({ filters }),
@@ -74,26 +60,61 @@ describe("useArtworks", () => {
     });
 
     act(() => {
-      resolveFirst!({
-        ok: true,
-        json: async () => page1Response,
-      });
+      releaseFirst();
     });
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.items).toHaveLength(1);
-    expect(fetch).not.toHaveBeenCalledWith(
-      expect.stringContaining("cursor=cursor-page-2"),
-    );
+    expect(result.current.items).toHaveLength(2);
+    expect(cursorCalls).not.toContain(PAGE_TWO_CURSOR);
 
     rerender({ filters: { ...baseFilters, year: 2023 } });
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(cursorCalls).not.toContain(PAGE_TWO_CURSOR);
+  });
 
-    const cursorCalls = vi
-      .mocked(fetch)
-      .mock.calls.filter(([url]) => String(url).includes("cursor="));
-    expect(cursorCalls).toHaveLength(0);
+  it("ignores an append that resolves after filters change", async () => {
+    let releaseAppend!: () => void;
+    const appendGate = new Promise<void>((resolve) => {
+      releaseAppend = resolve;
+    });
+
+    server.use(
+      http.get("*/api/artworks", async ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get("cursor");
+        cursorCalls.push(cursor ?? "");
+        if (cursor === PAGE_TWO_CURSOR) {
+          await appendGate;
+        }
+        return HttpResponse.json(pageForCursor(cursor));
+      }),
+    );
+
+    const { result, rerender } = renderHook(
+      ({ filters }) => useArtworks({ filters }),
+      { initialProps: { filters: baseFilters } },
+    );
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.items).toHaveLength(2);
+
+    act(() => {
+      result.current.loadMore();
+    });
+    await waitFor(() => expect(result.current.isLoadingMore).toBe(true));
+
+    // A filter change starts a newer fetch; the in-flight append is now stale.
+    rerender({ filters: { ...baseFilters, year: 2023 } });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => {
+      releaseAppend();
+    });
+    await act(async () => {});
+
+    expect(cursorCalls).toContain(PAGE_TWO_CURSOR);
+    expect(result.current.items).toHaveLength(2);
+    expect(result.current.items.some((item) => item.id === "msw-3")).toBe(false);
   });
 
   it("does not refetch when filters is re-created with identical values", async () => {
@@ -103,17 +124,17 @@ describe("useArtworks", () => {
     );
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    const callsAfterInitialLoad = vi.mocked(fetch).mock.calls.length;
+    const callsAfterInitialLoad = cursorCalls.length;
 
     // New object identity, same values — must not trigger a refetch (flicker regression).
     rerender({ filters: { ...baseFilters } });
     await act(async () => {});
 
-    expect(vi.mocked(fetch).mock.calls.length).toBe(callsAfterInitialLoad);
+    expect(cursorCalls.length).toBe(callsAfterInitialLoad);
   });
 
   it("marks network errors as retryable", async () => {
-    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    server.use(http.get("*/api/artworks", () => HttpResponse.error()));
 
     const { result } = renderHook(() => useArtworks({ filters: baseFilters }));
 
@@ -122,11 +143,11 @@ describe("useArtworks", () => {
   });
 
   it("marks 4xx errors as non-retryable", async () => {
-    vi.mocked(fetch).mockResolvedValue({
-      ok: false,
-      status: 400,
-      json: async () => ({ error: { message: "Bad request" } }),
-    } as Response);
+    server.use(
+      http.get("*/api/artworks", () =>
+        HttpResponse.json({ error: { message: "Bad request" } }, { status: 400 }),
+      ),
+    );
 
     const { result } = renderHook(() => useArtworks({ filters: baseFilters }));
 

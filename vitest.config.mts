@@ -103,6 +103,9 @@ export default defineConfig({
           name: "component",
           environment: "jsdom",
           include: ["tests/**/*.test.tsx"],
+          // Root `./tests/setup.ts` is inherited via `extends: true`; only the
+          // shared MSW server lifecycle is added for this project.
+          setupFiles: ["./tests/msw/setup.ts"],
         },
       },
     ],

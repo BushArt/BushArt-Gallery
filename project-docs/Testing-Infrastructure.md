@@ -95,6 +95,7 @@ tests/
 ├── api/                       # Route handler tests (real MongoDB, Phase 9 TODO-036)
 ├── components/                # jsdom component tests
 ├── hooks/                     # jsdom hook tests
+├── msw/                       # Shared MSW server, handlers, and jsdom lifecycle
 └── e2e/                       # Playwright specs (separate tsconfig)
     ├── fixtures.ts
     ├── global-setup.ts
@@ -177,9 +178,12 @@ Run locally: `npm run test:coverage`.
 |---|---|
 | Route handler tests | `vi.mock()` on `@/lib/db/models/*`, `@/lib/auth/guard`, Cloudinary modules |
 | Component tests | Mock `next/navigation`; inline factories or `tests/helpers/` fixtures |
+| Component/hook tests | Shared MSW server (`tests/msw/`) serves `/api/**` sequences; per-test `server.use(...)` overrides; unhandled `/api/**` requests are a hard error, non-API requests pass through |
 | E2E intercept paths | `mockGalleryApis()` in `tests/e2e/fixtures.ts` — Playwright route interception |
 | E2E direct URLs | Real MongoDB via `scripts/seed-e2e.ts` (CI + local with `MONGODB_URI`) |
 | DB index tests | Real MongoDB — no mocks |
+
+**Scope:** `tests/msw/setup.ts` runs for every file in the Vitest `component` project (all `tests/**/*.test.tsx`). It starts the shared server, resets handlers after each test, and wraps `globalThis.fetch` to resolve relative `/api/**` URLs and bridge `AbortSignal`. Any new component/hook test that fetches must add a shared/per-test MSW handler or stub `globalThis.fetch` itself; an unhandled `/api/**` request fails the test by design (non-API requests pass through).
 
 Shared helpers in `tests/helpers/` reduce duplication across API tests. Prefer importing helpers over copy-pasting fixture objects.
 
@@ -191,7 +195,7 @@ Shared helpers in `tests/helpers/` reduce duplication across API tests. Prefer i
 |---|---|
 | Real-DB route integration (all 15 endpoints) | [Resolved] — routes now run against the real DB in CI |
 | Login + upload E2E flows | [Resolved] — admin-login + admin-upload specs added |
-| MSW layer for multi-request hook tests | TODO-041 |
+| MSW layer for multi-request hook tests | [Resolved] — shared `tests/msw/` layer; `useArtworks` converted as the reference |
 | Schema contract tests (Zod vs `04`/`05`) | TODO-042 |
 | Visual regression baseline | TODO-043 |
 | Post-deploy smoke automation | TODO-044 |
@@ -212,6 +216,7 @@ When picking up a TODO item or new feature:
 4. **Route handlers** — mock model layer unless the work is explicitly TODO-036 real-DB integration.
 5. **User-facing flows** — add or extend a Playwright spec under `tests/e2e/` when the flow is listed in `07-User-Flows.md` and would be damaging to break silently.
 6. **Touching auth or artwork writes** — confirm `npm run test:coverage` still passes before marking work done.
+7. **Component/hook tests** — serve `/api/**` via `tests/msw/` handlers or a per-test `server.use(...)`; unhandled `/api/**` requests fail the test by design.
 
 ---
 

@@ -89,17 +89,6 @@ _(No currently active items — pick up the next Not Started item from the phase
 ---
 ### Phase 11 — Advanced Testing Infrastructure
 
-#### TODO-041 — MSW integration layer for hook/component tests
-**Status:** Not Started · **Est. time:** 4h · **Depends on:** None
-**Spec reference:** `Testing-Infrastructure.md` §8–§9, `09-Coding-Standards.md` §13
-
-**Success conditions:**
-- MSW server boots in Vitest jsdom setup and serves realistic `/api/**` sequences for hook tests without per-file Playwright-style route mocks
-- At least one hook test (`useArtworks` or `useFilters`) converted to the shared MSW pattern as a reference implementation
-
-**Tests:** This task is the test-infrastructure work.
-**Notes / Results:** Post-MVP advanced testing; scope unchanged. E2E baseline is TODO-037; deploy prerequisite for smoke/Lighthouse items is TODO-038.
-
 #### TODO-042 — Schema contract tests (Zod vs 04/05)
 **Status:** Not Started · **Est. time:** 3h · **Depends on:** None
 **Spec reference:** `04-Database-Schema.md`, `05-API-Specification.md`, `09-Coding-Standards.md` §13
