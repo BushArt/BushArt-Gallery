@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
-import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/guard";
-import { signUploadSignature } from "@/lib/cloudinary/signature";
+import { signUploadSignature, InvalidFolderError } from "@/lib/cloudinary/signature";
+import { UploadSignatureRequestSchema } from "@/lib/validation/artwork";
 import { apiError, handleRouteError } from "@/lib/api/errors";
 
 /**
@@ -16,9 +16,7 @@ import { apiError, handleRouteError } from "@/lib/api/errors";
  * Spec: 05-API-Specification.md §6.1
  */
 
-const requestSchema = z.object({
-  resourceType: z.enum(["image", "video"]).default("image"),
-});
+const requestSchema = UploadSignatureRequestSchema;
 
 export async function POST(request: NextRequest): Promise<Response> {
   try {
@@ -46,6 +44,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     // 3. Generate scoped signature
     const result = await signUploadSignature({
       resourceType: parsed.data.resourceType,
+      folder: parsed.data.folder,
     });
 
     // 4. Return signature payload (API secret never included)
@@ -57,6 +56,10 @@ export async function POST(request: NextRequest): Promise<Response> {
     // requireAdmin throws Response for 401/423; rethrow those as-is
     if (error instanceof Response) {
       return error;
+    }
+
+    if (error instanceof InvalidFolderError) {
+      return apiError(400, "VALIDATION_ERROR", error.message);
     }
 
     return handleRouteError(error, "POST /api/upload/signature");

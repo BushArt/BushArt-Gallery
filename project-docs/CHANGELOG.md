@@ -13,6 +13,14 @@ Format: loosely follows [Keep a Changelog](https://keepachangelog.com/) conventi
 - **TODO-041** — Shared MSW integration layer for hook/component tests.
   - `tests/msw/{handlers,server,setup}.ts` serve deterministic `/api/**` sequences in the Vitest `component` project; `useArtworks.test.tsx` converted as the reference; direct `tests/msw/msw.test.tsx` covers the fetch bridge and scoped `/api/**` unhandled-request policy; `.gitattributes` forces LF for `.ts`/`.tsx`. Full gate: Vitest 529/529 (71 files), Playwright 32/32 (7 specs).
 
+- **TODO-042** — Schema contract tests + upload signature validation fixes.
+  - Added `tests/lib/validation/schema-contract.test.ts` drift-detection suite (128 tests) that fails CI on spec/validator field drift; fixed indented-mermaid parsing bug so completeness tests assert real spec fields (ARTWORKS/TAGS/SITE_SETTINGS).
+  - Wired `UploadSignatureRequestSchema` into `POST /api/upload/signature` route; `signUploadSignature` validates `bushart/` folder prefix and returns 400 for invalid folders via new `InvalidFolderError`.
+  - Added signature unit tests in `tests/lib/cloudinary/signature.test.ts` covering folder-echo behavior, off-namespace rejection → 400, missing folder → 400, invalid JSON → 400, secret non-leakage, signing failure → 500, video resourceType.
+
+### Documentation Updates
+- `05-API-Specification.md` §6.1 — response example expanded to document all 10 response fields; Errors section lists `400 VALIDATION_ERROR`, `401 UNAUTHENTICATED`, `423 LOCKED`, `500 INTERNAL_ERROR`.
+
 - **TODO-048** — Database index setup moved to an idempotent, non-fatal application boot task.
   - `src/lib/db/indexes.ts` + `src/instrumentation.ts`; `npm run db:setup` delegates to the same shared index spec. No npm script depends on Node-version-specific CLI flags (ADR-015). The previously failing deploy now builds cleanly and logs `Database indexes ensured {"database":"bushart"}` on every boot.
 

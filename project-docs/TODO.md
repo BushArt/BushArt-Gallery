@@ -89,17 +89,7 @@ _(No currently active items — pick up the next Not Started item from the phase
 ---
 ### Phase 11 — Advanced Testing Infrastructure
 
-#### TODO-042 — Schema contract tests (Zod vs 04/05)
-**Status:** Not Started · **Est. time:** 3h · **Depends on:** None
-**Spec reference:** `04-Database-Schema.md`, `05-API-Specification.md`, `09-Coding-Standards.md` §13
-
-**Success conditions:**
-- Test suite asserts every field required by the API spec is accepted/rejected consistently by the matching Zod schema in `lib/validation/`
-- CI fails on deliberate schema/doc drift (field added to spec but missing from validator, or vice versa)
-
-**Tests:** This task is the test suite itself.
-**Notes / Results:** _(none yet)_
-
+#### TODO-043 — Playwright visual regression baseline
 #### TODO-043 — Playwright visual regression baseline
 **Status:** Not Started · **Est. time:** 4h · **Depends on:** TODO-037
 **Spec reference:** `Testing-Infrastructure.md` §2, `06-UI-Design-System.md`

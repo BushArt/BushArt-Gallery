@@ -214,3 +214,11 @@ export const ArtworkDownloadQuerySchema = z.object({
 
 export type ArtworkCreateRequest = z.infer<typeof ArtworkCreateRequestSchema>;
 export type ArtworkPatchRequest = z.infer<typeof ArtworkPatchRequestSchema>;
+
+/** Request body for POST /api/upload/signature (05 §6.1) */
+export const UploadSignatureRequestSchema = z.object({
+  resourceType: z.enum(["image", "video"]),
+  folder: z.string().min(1, "folder is required").regex(/^bushart\//, "folder must start with bushart/"),
+});
+
+export type UploadSignatureRequest = z.infer<typeof UploadSignatureRequestSchema>;

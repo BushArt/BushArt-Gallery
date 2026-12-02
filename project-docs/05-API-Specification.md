@@ -288,13 +288,19 @@ No pagination — the tag list is expected to stay small (tens, not thousands, o
   "timestamp": 1751500000,
   "apiKey": "142857396215",
   "cloudName": "bushart",
-  "folder": "bushart/artworks/moth-study-in-blue"
+  "folder": "bushart/artworks/moth-study-in-blue",
+  "allowedFormats": "jpg,jpeg,png,gif,webp,avif",
+  "maxFileSize": 52428800,
+  "overwrite": false,
+  "uniqueFilename": true
 }
 ```
 
+For video uploads, an additional `resourceType: "video"` field is included; Cloudinary requires every signed parameter to be echoed back by the client, so all signed fields are returned.
+
 The signature is computed server-side using `CLOUDINARY_API_SECRET`, which never leaves the server. The signature is valid only for the exact parameters it was generated for and expires per Cloudinary's own signature timestamp window.
 
-**Errors:** `401 UNAUTHENTICATED`.
+**Errors:** `400 VALIDATION_ERROR` (invalid JSON body, missing or off-namespace `folder`, missing `resourceType`), `401 UNAUTHENTICATED` (missing or invalid admin session), `423 LOCKED` (admin account locked), `500 INTERNAL_ERROR` (signature generation failure).
 
 ---
 

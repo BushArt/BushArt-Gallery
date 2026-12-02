@@ -95,13 +95,34 @@ describe("signUploadSignature", () => {
     expect(callArgs[0]).toHaveProperty("allowed_formats", VIDEO_ALLOWED_FORMATS);
   });
 
-  it("ignores any client-supplied folder and always signs the fixed upload folder", async () => {
-    mockSignature("fixedfoldersig");
+  it("signs and echoes a client-supplied folder under the bushart/ namespace", async () => {
+    mockSignature("clientfoldersig");
 
     const result = await signUploadSignature({
       resourceType: "image",
-      folder: "evil.com/",
-    } as never);
+      folder: "bushart/artworks/test-piece/main",
+    });
+
+    expect(result.folder).toBe("bushart/artworks/test-piece/main");
+    const callArgs = vi.mocked(mockCloudinaryInstance.utils.api_sign_request).mock.calls[0];
+    expect(callArgs[0]).toHaveProperty("folder", "bushart/artworks/test-piece/main");
+  });
+
+  it("rejects a client-supplied folder outside the bushart/ namespace", async () => {
+    mockSignature("shouldnotmatter");
+
+    await expect(
+      signUploadSignature({
+        resourceType: "image",
+        folder: "evil.com/",
+      }),
+    ).rejects.toThrow(/folder must start with bushart\//);
+  });
+
+  it("defaults to UPLOAD_FOLDER when no folder is supplied", async () => {
+    mockSignature("defaultfoldersig");
+
+    const result = await signUploadSignature({ resourceType: "image" });
 
     expect(result.folder).toBe(UPLOAD_FOLDER);
     const callArgs = vi.mocked(mockCloudinaryInstance.utils.api_sign_request).mock.calls[0];
@@ -147,6 +168,9 @@ describe("signUploadSignature", () => {
       cloud_name: "test-cloud",
       api_secret: "test-secret",
     })) as any;
+    // any: overriding config mock to return undefined api_key to test missing-env-var path;
+    // a tighter type would require changing mockCloudinaryInstance.config's declared
+    // return type, cascading to every test that uses this shared mock.
 
     const result = await signUploadSignature(baseParams);
     expect(result.apiKey).toBeUndefined();
@@ -161,6 +185,9 @@ describe("signUploadSignature", () => {
       cloud_name: undefined,
       api_secret: "test-secret",
     })) as any;
+    // any: overriding config mock to return undefined cloud_name to test missing-env-var path;
+    // a tighter type would require changing mockCloudinaryInstance.config's declared
+    // return type, cascading to every test that uses this shared mock.
 
     const result = await signUploadSignature(baseParams);
     expect(result.cloudName).toBeUndefined();

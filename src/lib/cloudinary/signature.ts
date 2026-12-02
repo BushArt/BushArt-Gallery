@@ -14,6 +14,17 @@ import { getCloudinary } from "./client";
 
 export const UPLOAD_FOLDER = "bushart/uploads";
 
+/**
+ * Thrown when a caller supplies a folder outside the `bushart/` namespace.
+ * Routes can catch this and map it to 400 instead of a generic 500.
+ */
+export class InvalidFolderError extends Error {
+  constructor(folder: string) {
+    super(`folder must start with bushart/`);
+    this.name = "InvalidFolderError";
+  }
+}
+
 /** Image formats a signed upload may produce. */
 export const IMAGE_ALLOWED_FORMATS = "jpg,jpeg,png,gif,webp,avif";
 
@@ -24,6 +35,7 @@ export const UPLOAD_MAX_FILE_SIZE = 50 * 1024 * 1024;
 
 export interface SignUploadSignatureParams {
   resourceType: "image" | "video";
+  folder?: string;
 }
 
 export interface SignUploadSignatureResult {
@@ -59,7 +71,11 @@ export interface SignUploadSignatureResult {
 export async function signUploadSignature(
   params: SignUploadSignatureParams,
 ): Promise<SignUploadSignatureResult> {
-  const folder = UPLOAD_FOLDER;
+  const folder = params.folder ?? UPLOAD_FOLDER;
+
+  if (!/^bushart\//.test(folder)) {
+    throw new InvalidFolderError(folder);
+  }
 
   const timestamp = Math.floor(Date.now() / 1000);
 

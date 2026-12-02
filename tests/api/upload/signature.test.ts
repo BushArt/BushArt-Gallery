@@ -1,11 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-// Mock the mongodb module (no DB access needed, but required for module init)
-vi.mock("@/lib/db/mongodb", () => ({
-  getDb: async () => ({}),
-  getClient: async () => ({}),
-}));
+import { createJsonRequest } from "../../helpers";
 
 // Mock auth guard
 vi.mock("@/lib/auth/guard", () => ({
@@ -36,15 +32,11 @@ import { POST } from "@/app/api/upload/signature/route";
 import { requireAdmin } from "@/lib/auth/guard";
 import {
   signUploadSignature,
-  
+  UPLOAD_FOLDER,
 } from "@/lib/cloudinary/signature";
 
-function createSignatureRequest(body: unknown): NextRequest {
-  return new NextRequest("http://localhost/api/upload/signature", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+function createSignatureRequest(body: unknown) {
+  return createJsonRequest("POST", "http://localhost/api/upload/signature", body);
 }
 
 const fullSignatureResult = {
@@ -87,18 +79,73 @@ describe("POST /api/upload/signature", () => {
     expect(json.error.code).toBe("UNAUTHENTICATED");
   });
 
-  it("succeeds when folder is omitted (the folder is server-fixed, not client-supplied)", async () => {
+  it("succeeds when a valid client folder is supplied", async () => {
     vi.mocked(requireAdmin).mockResolvedValue({
       id: "admin1",
       username: "bush",
     });
-    vi.mocked(signUploadSignature).mockResolvedValue(fullSignatureResult);
+    vi.mocked(signUploadSignature).mockImplementation((params) => {
+      return Promise.resolve({
+        ...fullSignatureResult,
+        folder: params.folder ?? UPLOAD_FOLDER,
+      });
+    });
 
-    const req = createSignatureRequest({ resourceType: "image" });
+    const req = createSignatureRequest({
+      resourceType: "image",
+      folder: "bushart/artworks/test-piece/main",
+    });
     const res = await POST(req);
     expect(res.status).toBe(200);
     const json = await res.json();
-    expect(json.folder).toBe("bushart/uploads");
+    // Response echoes the client-supplied folder per 05-API-Specification.md §6.1.
+    expect(json.folder).toBe("bushart/artworks/test-piece/main");
+    expect(vi.mocked(signUploadSignature)).toHaveBeenCalledWith({
+      resourceType: "image",
+      folder: "bushart/artworks/test-piece/main",
+    });
+  });
+
+  it("rejects request when folder is omitted (folder required per 05 §6.1)", async () => {
+    vi.mocked(requireAdmin).mockResolvedValue({
+      id: "admin1",
+      username: "bush",
+    });
+
+    const req = createSignatureRequest({ resourceType: "image" });
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("returns 400 VALIDATION_ERROR when resourceType is omitted (required per 05 §6.1)", async () => {
+    vi.mocked(requireAdmin).mockResolvedValue({
+      id: "admin1",
+      username: "bush",
+    });
+
+    const req = createSignatureRequest({ folder: "bushart/artworks/test" });
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("returns 400 VALIDATION_ERROR when folder is outside the bushart/ namespace", async () => {
+    vi.mocked(requireAdmin).mockResolvedValue({
+      id: "admin1",
+      username: "bush",
+    });
+
+    const req = createSignatureRequest({
+      resourceType: "image",
+      folder: "evil.com/",
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error.code).toBe("VALIDATION_ERROR");
   });
 
   it("returns 400 VALIDATION_ERROR on invalid JSON body", async () => {
@@ -127,7 +174,7 @@ describe("POST /api/upload/signature", () => {
     const mockSignatureResult = { ...fullSignatureResult, signature: "abc123signature" };
     vi.mocked(signUploadSignature).mockResolvedValue(mockSignatureResult);
 
-    const req = createSignatureRequest({ resourceType: "image" });
+    const req = createSignatureRequest({ resourceType: "image", folder: "bushart/test" });
     const res = await POST(req);
     expect(res.status).toBe(200);
     const json = await res.json();
@@ -142,7 +189,7 @@ describe("POST /api/upload/signature", () => {
 
     vi.mocked(signUploadSignature).mockResolvedValue(fullSignatureResult);
 
-    const req = createSignatureRequest({ resourceType: "image" });
+    const req = createSignatureRequest({ resourceType: "image", folder: "bushart/test" });
     const res = await POST(req);
     const json = await res.json();
     const responseText = JSON.stringify(json);
@@ -189,14 +236,12 @@ describe("POST /api/upload/signature", () => {
     const mockSignatureResult = { ...fullSignatureResult, signature: "videosig" };
     vi.mocked(signUploadSignature).mockResolvedValue(mockSignatureResult);
 
-    const req = createSignatureRequest({ resourceType: "video" });
+    const req = createSignatureRequest({ resourceType: "video", folder: "bushart/test" });
     const res = await POST(req);
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json).toEqual(mockSignatureResult);
   });
-
-  
 
   it("returns 423 LOCKOUT when admin account is locked", async () => {
     const mockError = new Response(
