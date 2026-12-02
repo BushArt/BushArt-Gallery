@@ -90,7 +90,6 @@ _(No currently active items — pick up the next Not Started item from the phase
 ### Phase 11 — Advanced Testing Infrastructure
 
 #### TODO-043 — Playwright visual regression baseline
-#### TODO-043 — Playwright visual regression baseline
 **Status:** Not Started · **Est. time:** 4h · **Depends on:** TODO-037
 **Spec reference:** `Testing-Infrastructure.md` §2, `06-UI-Design-System.md`
 
